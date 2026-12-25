@@ -1,0 +1,131 @@
+name: Cross-Platform Cloud Test (Linux, macOS, Windows)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  test-os:
+    name: Test on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Validate JSON and JS Syntax
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("fs");
+            const v = JSON.parse(fs.readFileSync("version.json", "utf8"));
+            const m = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
+            if (v.version !== m.version) throw new Error("Version mismatch: " + v.version + " vs " + m.version);
+            console.log("Version & Manifest OK:", v.name, "v" + v.version);
+          '
+          node --check server/server.js
+          node --check extension/background.js
+          node --check extension/page-hook.js
+          node --check extension/content.js
+          node --check extension/popup.js
+
+      - name: Verify Unix Installer Scripts (LF + bash -n)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          bash -n Install-VeloGrab-macOS.command
+          bash -n install-velograb-linux.sh
+          if grep -q $'\r' Install-VeloGrab-macOS.command; then echo "CRLF found in macOS script!"; exit 1; fi
+          if grep -q $'\r' install-velograb-linux.sh; then echo "CRLF found in Linux script!"; exit 1; fi
+          echo "Unix installer syntax and LF line endings verified!"
+
+      - name: Boot VeloGrab Engine & Run Live HTTP/SSE/Settings Tests
+        shell: bash
+        run: |
+          node server/server.js > engine.log 2>&1 &
+          SERVER_PID=$!
+          sleep 2
+
+          node -e '
+            const fs = require("fs");
+            const http = require("http");
+
+            function req(method, path, body) {
+              return new Promise((resolve, reject) => {
+                const payload = body ? JSON.stringify(body) : null;
+                const r = http.request({
+                  hostname: "127.0.0.1",
+                  port: 38450,
+                  path,
+                  method,
+                  headers: payload ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) } : {}
+                }, (res) => {
+                  let data = "";
+                  res.on("data", c => data += c);
+                  res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body: data }));
+                });
+                r.on("error", reject);
+                if (payload) r.write(payload);
+                r.end();
+              });
+            }
+
+            (async () => {
+              // 1. Health endpoint
+              const h = await req("GET", "/health");
+              if (h.status !== 200) throw new Error("Health HTTP " + h.status);
+              const hj = JSON.parse(h.body);
+              if (!hj.ok || hj.brand !== "VeloGrab") throw new Error("Unexpected health payload: " + h.body);
+              console.log("[PASS] /health on", process.platform, "->", hj.brand, "v" + hj.engineVersion, "| SaveDir:", hj.downloadDir);
+
+              // 2. Auto-updater endpoint
+              const u = await req("GET", "/check-update");
+              const uj = JSON.parse(u.body);
+              if (!uj.ok || !uj.updateStatus.repoConfigured) throw new Error("Updater check failed: " + u.body);
+              console.log("[PASS] /check-update -> repoConfigured:", uj.updateStatus.repoConfigured, "| latest:", uj.updateStatus.latestVersion);
+
+              // 3. Settings persistence across OS filesystem
+              const s = await req("POST", "/settings", { concurrency: 3, preferSmallSize: true });
+              const sj = JSON.parse(s.body);
+              if (!sj.ok || sj.state.settings.concurrency !== 3 || !sj.state.settings.preferSmallSize) {
+                throw new Error("Settings update failed");
+              }
+              if (!fs.existsSync("server/data/settings.json")) throw new Error("settings.json was not written!");
+              console.log("[PASS] /settings persisted to server/data/settings.json");
+
+              // 4. SSE live stream check
+              await new Promise((resolve, reject) => {
+                const sseReq = http.get("http://127.0.0.1:38450/events", (res) => {
+                  if (!String(res.headers["content-type"]).includes("text/event-stream")) {
+                    reject(new Error("Invalid SSE content-type"));
+                    return;
+                  }
+                  res.once("data", (chunk) => {
+                    const txt = chunk.toString("utf8");
+                    if (!txt.startsWith("data: ")) reject(new Error("Bad SSE frame"));
+                    else {
+                      console.log("[PASS] /events SSE live stream connected cleanly!");
+                      sseReq.destroy();
+                      resolve();
+                    }
+                  });
+                });
+                sseReq.on("error", (e) => { if (e.code !== "ECONNRESET") reject(e); });
+              });
+
+              console.log("ALL CLOUD TESTS PASSED ON", process.platform);
+            })().catch(err => { console.error(err); process.exit(1); });
+          '
+
+          kill $SERVER_PID 2>/dev/null || true
+          cat engine.log
