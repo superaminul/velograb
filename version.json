@@ -1,0 +1,8 @@
+{
+  "name": "VeloGrab",
+  "version": "2.2.0",
+  "releasedAt": "2026-12-25",
+  "notes": "VeloGrab v2.2.0 — Rebranded release with UTF-8 Bengali title support, persistent settings, Shorts quality fix, 1-click installer & built-in GitHub auto-updater.",
+  "githubRepo": "superaminul/velograb",
+  "branch": "main"
+}

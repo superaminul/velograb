@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeloGrab — Free Unlimited YouTube MP4 &amp; MP3 Downloader</title>
+  <style>
+    :root {
+      --bg: #090b12;
+      --surface: #131724;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --red: #ef4444;
+      --red-dark: #dc2626;
+      --green: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 0%, rgba(239, 68, 68, 0.14), transparent 55%), var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      line-height: 1.6;
+      padding: 40px 20px 80px;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; }
+    .hero { text-align: center; padding: 36px 0 42px; }
+    .pill {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      margin-bottom: 16px;
+    }
+    h1 { font-size: clamp(32px, 5vw, 52px); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 14px; }
+    h1 span { background: linear-gradient(135deg, #ef4444, #f97316); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .sub { color: var(--muted); font-size: 17px; max-width: 600px; margin: 0 auto 28px; }
+    .cta-row { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 26px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      text-decoration: none;
+      transition: transform 0.15s, filter 0.15s;
+    }
+    .btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
+    .btn-primary { background: linear-gradient(135deg, var(--red), var(--red-dark)); color: #fff; box-shadow: 0 8px 24px rgba(239, 68, 68, 0.35); }
+    .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 28px 0 42px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .card h3 { font-size: 16px; margin-bottom: 6px; color: #fff; }
+    .card p { font-size: 13.5px; color: var(--muted); }
+    .steps {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 26px;
+    }
+    .steps h2 { font-size: 20px; margin-bottom: 14px; }
+    .steps ol { padding-left: 20px; display: flex; flex-direction: column; gap: 10px; color: var(--muted); }
+    .steps strong { color: #fff; }
+    code { background: rgba(0, 0, 0, 0.45); color: #34d399; padding: 2px 6px; border-radius: 5px; font-size: 13px; }
+    footer { text-align: center; margin-top: 48px; color: #64748b; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <div class="pill">v2.2.0 • 100% Free • Auto-Updating</div>
+      <h1>Download YouTube at Full Speed with <span>VeloGrab</span></h1>
+      <p class="sub">No ads, no 30-minute caps, no 360p paywalls. Auto-detects exact HD qualities &amp; file sizes right inside Chrome, Edge &amp; Brave.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/superaminul/velograb/archive/refs/heads/main.zip">Download VeloGrab (Windows)</a>
+        <a class="btn btn-secondary" href="#install">How to Install (30 sec)</a>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h3>Auto-Quality &amp; File Size</h3>
+        <p>Instantly detects real available resolutions (144p to 4K + MP3 320kbps) with estimated file sizes before you click download.</p>
+      </div>
+      <div class="card">
+        <h3>Zero Limits &amp; Fast HTTPS</h3>
+        <p>Download 2-hour+ lectures, playlists, or batch links smoothly with direct HTTPS streaming, pause/resume, and Fast AV1 mode.</p>
+      </div>
+      <div class="card">
+        <h3>Built-In Auto-Updater</h3>
+        <p>Install once and stay updated forever. Whenever a new version drops, VeloGrab notifies you and updates in 1 click.</p>
+      </div>
+    </section>
+
+    <section id="install" class="steps">
+      <h2>3-Step Quick Setup</h2>
+      <ol>
+        <li>Download and unzip the <strong>VeloGrab</strong> folder anywhere on your PC.</li>
+        <li>Double-click <code>Install-VeloGrab.bat</code> — it installs required tools, starts the silent background engine, and copies the extension path for you.</li>
+        <li>In Chrome/Edge, go to <code>chrome://extensions</code> → turn ON <strong>Developer mode</strong> → click <strong>Load unpacked</strong> → press <code>Ctrl+V</code> and hit Enter!</li>
+      </ol>
+    </section>
+
+    <footer>Built with VeloGrab • Free &amp; Open for Friends and Community</footer>
+  </div>
+</body>
+</html>

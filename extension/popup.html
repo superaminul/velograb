@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeloGrab — Fast YouTube MP4 &amp; MP3 Downloader</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand-row">
+        <div class="brand">
+          <div class="logo-box">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1>VeloGrab <span class="badge-pro">MP4/MP3</span></h1>
+            <div class="engine-pill" id="engine-pill">
+              <span class="dot"></span>
+              <span id="engine-status-text">Checking engine...</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button id="btn-refresh" class="icon-btn" title="Refresh detected videos &amp; qualities">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"/>
+              <polyline points="1 20 1 14 7 14"/>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+            </svg>
+          </button>
+          <button id="btn-open-dir" class="icon-btn" title="Open Downloads Folder">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+            </svg>
+          </button>
+          <button id="btn-settings" class="icon-btn" title="Settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Auto-Update Banner (shown automatically when a newer version is pushed to GitHub) -->
+      <div id="update-banner" class="update-banner hidden">
+        <div class="update-info">
+          <strong id="update-title">Update Available!</strong>
+          <span id="update-notes">New features &amp; fixes ready</span>
+        </div>
+        <button id="btn-apply-update" class="update-btn">Update Now</button>
+      </div>
+
+      <!-- Offline Warning Box -->
+      <div id="offline-alert" class="offline-alert hidden">
+        <div class="offline-title">VeloGrab Local Engine is Offline</div>
+        <div class="offline-desc">
+          Double-click <code>Install-VeloGrab.bat</code> (or <code>Start-VeloGrab.bat</code>) inside your VeloGrab folder to start fast MP4/MP3 downloading.
+        </div>
+      </div>
+
+      <!-- Settings Drawer -->
+      <div id="settings-drawer" class="settings-drawer hidden">
+        <div class="setting-row">
+          <div>
+            <label for="inp-small-mode">Video Codec / Speed</label>
+            <div class="setting-hint">Small Size (AV1) downloads ~35% faster</div>
+          </div>
+          <select id="inp-small-mode">
+            <option value="false" selected>Universal (H.264)</option>
+            <option value="true">Fast &amp; Small (AV1)</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <label for="inp-concurrency">Parallel Videos</label>
+            <div class="setting-hint">Simultaneous downloads</div>
+          </div>
+          <select id="inp-concurrency">
+            <option value="1">1 at a time</option>
+            <option value="2" selected>2 parallel</option>
+            <option value="3">3 parallel</option>
+            <option value="4">4 parallel</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <label for="inp-fragments">Speed Boost Threads</label>
+            <div class="setting-hint">Parallel stream threads per video</div>
+          </div>
+          <select id="inp-fragments">
+            <option value="2">2x (Gentle)</option>
+            <option value="4" selected>4x (Fast)</option>
+            <option value="8">8x (Turbo)</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <label for="inp-subfolder">Save Subfolder</label>
+            <div class="setting-hint">Inside Downloads folder</div>
+          </div>
+          <input type="text" id="inp-subfolder" value="VeloGrab Downloads" placeholder="VeloGrab Downloads" />
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <label>Reset YouTube Cache</label>
+            <div class="setting-hint">Fixes stale tokens / 403 errors</div>
+          </div>
+          <button id="btn-clear-cache" class="mini-btn">Clear Cache</button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <label id="lbl-version">VeloGrab v2.2.0</label>
+            <div class="setting-hint">Auto-checks GitHub for updates</div>
+          </div>
+          <button id="btn-check-update" class="mini-btn">Check Updates</button>
+        </div>
+      </div>
+
+      <!-- Adaptive Quality Selector Bar -->
+      <div class="quality-box">
+        <div class="quality-head">
+          <label for="sel-global-format">Quality / Format</label>
+          <span id="quality-badge" class="quality-badge">Auto-select</span>
+        </div>
+        <select id="sel-global-format" class="format-select">
+          <option value="720p" selected>MP4 — 720p HD (Auto fallback)</option>
+          <option value="480p">MP4 — 480p Standard</option>
+          <option value="360p">MP4 — 360p Small Size</option>
+          <option value="1080p">MP4 — 1080p Full HD (or max)</option>
+          <option value="mp3-320">MP3 — Audio 320 kbps</option>
+          <option value="mp3-192">MP3 — Audio 192 kbps</option>
+        </select>
+      </div>
+
+      <!-- Batch Progress Summary -->
+      <div id="batch-banner" class="batch-banner hidden">
+        <div class="batch-top">
+          <span id="batch-title">Downloading 1 of 3...</span>
+          <span id="batch-speed" class="batch-speed">0 MB/s</span>
+        </div>
+        <div class="progress-track">
+          <div id="batch-fill" class="progress-fill active-anim" style="width: 0%"></div>
+        </div>
+        <div class="batch-controls">
+          <button id="btn-pause-all" class="mini-btn">Pause All</button>
+          <button id="btn-resume-all" class="mini-btn">Resume All</button>
+          <button id="btn-clear-done" class="mini-btn">Clear Finished</button>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <nav class="main-tabs">
+        <button class="tab-btn active" data-tab="videos">
+          <span>Videos &amp; Links</span>
+          <span class="tab-count" id="count-videos">0</span>
+        </button>
+        <button class="tab-btn" data-tab="downloads">
+          <span>Downloads</span>
+          <span class="tab-count" id="count-downloads">0</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- TAB 1: Videos & Paste URL -->
+    <main id="view-videos" class="tab-view">
+      <div class="scroll-area">
+        <!-- Paste Direct Link Box -->
+        <section class="paste-card">
+          <div class="paste-row">
+            <input type="text" id="inp-paste-url" placeholder="Paste any YouTube or youtu.be link..." />
+            <button id="btn-paste-dl" class="primary-btn sm">Download</button>
+          </div>
+        </section>
+
+        <!-- Active Watching Video Hero Card -->
+        <section id="current-hero" class="hero-card hidden">
+          <div class="hero-top-row">
+            <span class="hero-badge">NOW WATCHING</span>
+            <span id="hero-max-q" class="hero-max-q hidden">Max 720p</span>
+          </div>
+          <div class="hero-body">
+            <div class="hero-thumb-wrap">
+              <img id="hero-thumb" src="" alt="" />
+              <span id="hero-duration" class="dur-pill hidden"></span>
+            </div>
+            <div class="hero-meta">
+              <div id="hero-title" class="hero-title"></div>
+              <div id="hero-channel" class="hero-channel"></div>
+            </div>
+          </div>
+          <button id="btn-download-hero" class="primary-btn full">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span id="hero-btn-text">Download MP4</span>
+          </button>
+        </section>
+
+        <!-- Detected Videos on Page -->
+        <section class="list-section">
+          <div class="section-bar">
+            <label class="select-all-wrap">
+              <input type="checkbox" id="chk-select-all" />
+              <span id="select-summary">Page Videos (0)</span>
+            </label>
+            <button id="btn-batch-dl" class="primary-btn sm" disabled>
+              <span id="btn-batch-text">Download Selected</span>
+            </button>
+          </div>
+
+          <div class="filter-input-wrap">
+            <input type="search" id="inp-filter" placeholder="Search detected videos on page..." />
+          </div>
+
+          <div id="videos-empty" class="empty-box">
+            <p>No YouTube videos detected on this tab yet.</p>
+            <span>Open any video on <strong>YouTube</strong>, open a <strong>Telegram</strong> chat with YouTube links, or paste a link above.</span>
+          </div>
+
+          <div id="page-videos-list" class="card-stack"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- TAB 2: Downloads & Live Progress Bars -->
+    <main id="view-downloads" class="tab-view hidden">
+      <div class="dl-toolbar">
+        <span id="dl-count-label">0 downloads</span>
+        <div class="dl-toolbar-actions">
+          <button id="btn-dl-open-folder" class="ghost-btn">Open Folder</button>
+          <button id="btn-dl-clear" class="ghost-btn">Clear Finished</button>
+        </div>
+      </div>
+
+      <div id="downloads-empty" class="empty-box">
+        <p>No downloads in queue.</p>
+        <span>Pick a video and quality — live progress, fast direct HTTPS streams, and unlimited downloads.</span>
+      </div>
+
+      <div id="tasks-list" class="card-stack scroll-area"></div>
+    </main>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
