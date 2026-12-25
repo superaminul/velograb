@@ -1,28 +1,32 @@
 @echo off
-title VeloGrab — 1-Click Installer
+title VeloGrab — 1-Click Installer (Windows 10 / 11 / Server)
 color 0B
 echo ============================================================
 echo        VeloGrab — Fast YouTube MP4 ^& MP3 Downloader
-echo             1-Click Automatic Setup for Windows
+echo           1-Click Automatic Setup for Windows
 echo ============================================================
 echo.
 
+set "HAS_WINGET=0"
+where winget >nul 2>&1 && set "HAS_WINGET=1"
+
 echo [1/4] Checking required tools (Node.js, yt-dlp, FFmpeg, Deno)...
-where node >nul 2>&1 || (
-  echo   Installing Node.js...
-  winget install -e --id OpenJS.NodeJS.LTS --accept-source-agreements --accept-package-agreements
-)
-where yt-dlp >nul 2>&1 || (
-  echo   Installing yt-dlp...
-  winget install -e --id yt-dlp.yt-dlp --accept-source-agreements --accept-package-agreements
-)
-where ffmpeg >nul 2>&1 || (
-  echo   Installing FFmpeg...
-  winget install -e --id yt-dlp.FFmpeg --accept-source-agreements --accept-package-agreements
-)
-where deno >nul 2>&1 || (
-  echo   Installing Deno JS runtime...
-  winget install -e --id DenoLand.Deno --accept-source-agreements --accept-package-agreements
+if "%HAS_WINGET%"=="1" (
+  where node >nul 2>&1 || winget install -e --id OpenJS.NodeJS.LTS --accept-source-agreements --accept-package-agreements
+  where yt-dlp >nul 2>&1 || winget install -e --id yt-dlp.yt-dlp --accept-source-agreements --accept-package-agreements
+  where ffmpeg >nul 2>&1 || winget install -e --id yt-dlp.FFmpeg --accept-source-agreements --accept-package-agreements
+  where deno >nul 2>&1 || winget install -e --id DenoLand.Deno --accept-source-agreements --accept-package-agreements
+) else (
+  echo   Note: winget not found on this Windows version — using portable fallback!
+  if not exist "%~dp0bin" mkdir "%~dp0bin"
+  if not exist "%~dp0bin\yt-dlp.exe" (
+    echo   Downloading portable yt-dlp.exe...
+    powershell -NoProfile -Command "Invoke-WebRequest -Uri 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe' -OutFile '%~dp0bin\yt-dlp.exe' -UseBasicParsing"
+  )
+  where node >nul 2>&1 || (
+    echo   [!] Node.js is required. Opening https://nodejs.org/ ...
+    start "" "https://nodejs.org/"
+  )
 )
 
 echo.
@@ -39,7 +43,7 @@ echo %EXT_PATH%| clip
 
 echo.
 echo ============================================================
-echo   SETUP COMPLETE! Last step (takes 10 seconds in Chrome):
+echo   SETUP COMPLETE! Last step (10 seconds in Chrome/Edge):
 echo ============================================================
 echo   1. Open chrome://extensions (or edge://extensions)
 echo   2. Turn ON "Developer mode" (top-right switch)

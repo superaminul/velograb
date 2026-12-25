@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "VeloGrab — Fast YouTube MP4 & MP3 Downloader",
   "short_name": "VeloGrab",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Fast, unlimited YouTube MP4 & MP3 popup downloader with auto-detected video qualities, file sizes, live progress bars, and pause/resume.",
   "permissions": [
     "storage",

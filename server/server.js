@@ -33,7 +33,11 @@ function readLocalVersionMeta() {
 
 const localMeta = readLocalVersionMeta();
 
-// -------------------- Tool Path Discovery --------------------
+const IS_WIN = process.platform === 'win32';
+const IS_MAC = process.platform === 'darwin';
+const IS_LINUX = process.platform === 'linux';
+
+// -------------------- Cross-Platform Tool Path Discovery --------------------
 function walkFindFile(dir, targetFile, maxDepth) {
   if (maxDepth < 0) return null;
   try {
@@ -52,35 +56,68 @@ function walkFindFile(dir, targetFile, maxDepth) {
   return null;
 }
 
-function findExecutable(exeName, wingetHintSubstr) {
-  const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
-  const wingetDir = path.join(localAppData, 'Microsoft', 'WinGet', 'Packages');
-  if (fs.existsSync(wingetDir)) {
-    try {
-      for (const pkg of fs.readdirSync(wingetDir)) {
-        if (pkg.toLowerCase().includes(wingetHintSubstr.toLowerCase())) {
-          const found = walkFindFile(path.join(wingetDir, pkg), exeName, 3);
-          if (found) return found;
+function findExecutable(baseName, wingetHintSubstr, platformOverride = process.platform) {
+  const isWin = platformOverride === 'win32';
+  const exeName = isWin ? `${baseName}.exe` : baseName;
+
+  // 1. Check portable local bin/ folder first (works on ALL Windows versions without winget!)
+  const localBin = path.join(ROOT_DIR, 'bin', exeName);
+  if (fs.existsSync(localBin)) return localBin;
+
+  if (isWin) {
+    // 2. Windows: WinGet packages, Scoop, Chocolatey
+    const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+    const wingetDir = path.join(localAppData, 'Microsoft', 'WinGet', 'Packages');
+    if (wingetHintSubstr && fs.existsSync(wingetDir)) {
+      try {
+        for (const pkg of fs.readdirSync(wingetDir)) {
+          if (pkg.toLowerCase().includes(wingetHintSubstr.toLowerCase())) {
+            const found = walkFindFile(path.join(wingetDir, pkg), exeName, 3);
+            if (found) return found;
+          }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
+    const winFallbacks = [
+      path.join(os.homedir(), 'scoop', 'shims', exeName),
+      path.join(os.homedir(), '.deno', 'bin', exeName),
+      path.join('C:\\ProgramData\\chocolatey\\bin', exeName)
+    ];
+    for (const p of winFallbacks) {
+      if (fs.existsSync(p)) return p;
+    }
+    return exeName;
+  }
+
+  // 3. macOS & Linux standard locations (including Apple Silicon Homebrew & user local bins)
+  const unixDirs =
+    platformOverride === 'darwin'
+      ? ['/opt/homebrew/bin', '/usr/local/bin', path.join(os.homedir(), '.deno', 'bin'), path.join(os.homedir(), '.local', 'bin'), '/usr/bin']
+      : ['/usr/local/bin', '/usr/bin', path.join(os.homedir(), '.local', 'bin'), path.join(os.homedir(), '.deno', 'bin'), '/snap/bin'];
+
+  for (const d of unixDirs) {
+    const candidate = path.join(d, exeName);
+    if (fs.existsSync(candidate)) return candidate;
   }
   return exeName;
 }
 
-const YTDLP_BIN = findExecutable('yt-dlp.exe', 'yt-dlp.yt-dlp');
-const FFMPEG_BIN = findExecutable('ffmpeg.exe', 'FFmpeg');
-const DENO_BIN = findExecutable('deno.exe', 'DenoLand.Deno');
+const YTDLP_BIN = findExecutable('yt-dlp', 'yt-dlp.yt-dlp');
+const FFMPEG_BIN = findExecutable('ffmpeg', 'FFmpeg');
+const DENO_BIN = findExecutable('deno', 'DenoLand.Deno');
 
 const FFMPEG_DIR = FFMPEG_BIN.includes(path.sep) ? path.dirname(FFMPEG_BIN) : '';
 const DENO_DIR = DENO_BIN.includes(path.sep) ? path.dirname(DENO_BIN) : '';
 
 function buildChildEnv() {
-  const extraDirs = [DENO_DIR, FFMPEG_DIR].filter(Boolean);
+  const extraDirs = [DENO_DIR, FFMPEG_DIR, path.join(ROOT_DIR, 'bin')];
+  if (IS_MAC) extraDirs.push('/opt/homebrew/bin', '/usr/local/bin');
+  if (IS_LINUX) extraDirs.push('/usr/local/bin', path.join(os.homedir(), '.local', 'bin'));
+  const filtered = extraDirs.filter(Boolean);
   const currentPath = process.env.PATH || process.env.Path || '';
   return {
     ...process.env,
-    PATH: extraDirs.length > 0 ? `${extraDirs.join(path.delimiter)}${path.delimiter}${currentPath}` : currentPath,
+    PATH: filtered.length > 0 ? `${filtered.join(path.delimiter)}${path.delimiter}${currentPath}` : currentPath,
     PYTHONUNBUFFERED: '1',
     PYTHONUTF8: '1',
     PYTHONIOENCODING: 'utf-8'
@@ -279,48 +316,78 @@ function applyGitHubUpdate() {
   broadcastState(true);
 
   const zipUrl = `https://github.com/${repo}/archive/refs/heads/${branch}.zip`;
-  const psScript = `
-    $ErrorActionPreference = 'Stop'
-    $tmpZip = Join-Path $env:TEMP "velograb_update.zip"
-    $tmpDir = Join-Path $env:TEMP "velograb_update_extract"
-    if (Test-Path $tmpDir) { Remove-Item $tmpDir -Recurse -Force }
-    Invoke-WebRequest -Uri "${zipUrl}" -OutFile $tmpZip -UseBasicParsing
-    Expand-Archive -Path $tmpZip -DestinationPath $tmpDir -Force
-    $inner = Get-ChildItem $tmpDir -Directory | Select-Object -First 1
-    if (-not $inner) { throw "Empty update archive" }
-    $dest = "${ROOT_DIR.replace(/\\/g, '\\\\')}"
-    Copy-Item -Path (Join-Path $inner.FullName "version.json") -Destination $dest -Force -ErrorAction SilentlyContinue
-    if (Test-Path (Join-Path $inner.FullName "extension")) {
-      Copy-Item -Path (Join-Path $inner.FullName "extension\\*") -Destination (Join-Path $dest "extension") -Recurse -Force
-    }
-    if (Test-Path (Join-Path $inner.FullName "server\\server.js")) {
-      Copy-Item -Path (Join-Path $inner.FullName "server\\server.js") -Destination (Join-Path $dest "server\\server.js") -Force
-    }
-    Remove-Item $tmpZip, $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
-    Write-Output "UPDATE_APPLIED"
-  `;
 
-  return new Promise((resolve) => {
-    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psScript], { windowsHide: true, timeout: 60000 }, (err, stdout) => {
-      updateStatus.updating = false;
-      if (err || !stdout.includes('UPDATE_APPLIED')) {
-        broadcastState(true);
-        resolve({ ok: false, error: err ? err.message : 'Update failed' });
-        return;
-      }
-      updateStatus.available = false;
-      updateStatus.currentVersion = readLocalVersionMeta().version;
+  const finishUpdate = (resolve, err, stdout) => {
+    updateStatus.updating = false;
+    if (err || !String(stdout || '').includes('UPDATE_APPLIED')) {
       broadcastState(true);
-      resolve({ ok: true, newVersion: updateStatus.currentVersion });
-      // Gracefully restart local engine 1.2s later so new server.js takes over cleanly
-      setTimeout(() => {
+      resolve({ ok: false, error: err ? err.message : 'Update failed' });
+      return;
+    }
+    updateStatus.available = false;
+    updateStatus.currentVersion = readLocalVersionMeta().version;
+    broadcastState(true);
+    resolve({ ok: true, newVersion: updateStatus.currentVersion });
+
+    // Gracefully respawn updated local engine across Windows, macOS & Linux
+    setTimeout(() => {
+      if (IS_WIN) {
         const vbs = path.join(ROOT_DIR, 'Start-Silent-Background.vbs');
         if (fs.existsSync(vbs)) {
           spawn('wscript.exe', [vbs], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+        } else {
+          spawn(process.execPath, [path.join(ROOT_DIR, 'server', 'server.js')], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
         }
-        process.exit(0);
-      }, 1200);
+      } else {
+        spawn(process.execPath, [path.join(ROOT_DIR, 'server', 'server.js')], { detached: true, stdio: 'ignore' }).unref();
+      }
+      process.exit(0);
+    }, 1200);
+  };
+
+  if (IS_WIN) {
+    const psScript = `
+      $ErrorActionPreference = 'Stop'
+      $tmpZip = Join-Path $env:TEMP "velograb_update.zip"
+      $tmpDir = Join-Path $env:TEMP "velograb_update_extract"
+      if (Test-Path $tmpDir) { Remove-Item $tmpDir -Recurse -Force }
+      Invoke-WebRequest -Uri "${zipUrl}" -OutFile $tmpZip -UseBasicParsing
+      Expand-Archive -Path $tmpZip -DestinationPath $tmpDir -Force
+      $inner = Get-ChildItem $tmpDir -Directory | Select-Object -First 1
+      if (-not $inner) { throw "Empty update archive" }
+      $dest = "${ROOT_DIR.replace(/\\/g, '\\\\')}"
+      Copy-Item -Path (Join-Path $inner.FullName "version.json") -Destination $dest -Force -ErrorAction SilentlyContinue
+      if (Test-Path (Join-Path $inner.FullName "extension")) {
+        Copy-Item -Path (Join-Path $inner.FullName "extension\\*") -Destination (Join-Path $dest "extension") -Recurse -Force
+      }
+      if (Test-Path (Join-Path $inner.FullName "server\\server.js")) {
+        Copy-Item -Path (Join-Path $inner.FullName "server\\server.js") -Destination (Join-Path $dest "server\\server.js") -Force
+      }
+      Remove-Item $tmpZip, $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+      Write-Output "UPDATE_APPLIED"
+    `;
+    return new Promise((resolve) => {
+      execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psScript], { windowsHide: true, timeout: 60000 }, (err, stdout) => finishUpdate(resolve, err, stdout));
     });
+  }
+
+  // macOS & Linux self-updater via curl + unzip
+  const shScript = `
+    set -e
+    TMP_ZIP="/tmp/velograb_update.zip"
+    TMP_DIR="/tmp/velograb_update_extract"
+    rm -rf "$TMP_ZIP" "$TMP_DIR"
+    curl -fsSL "${zipUrl}" -o "$TMP_ZIP"
+    unzip -oq "$TMP_ZIP" -d "$TMP_DIR"
+    INNER="$(find "$TMP_DIR" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+    cp -f "$INNER/version.json" "${ROOT_DIR}/version.json"
+    cp -rf "$INNER/extension/." "${ROOT_DIR}/extension/"
+    cp -f "$INNER/server/server.js" "${ROOT_DIR}/server/server.js"
+    rm -rf "$TMP_ZIP" "$TMP_DIR"
+    echo "UPDATE_APPLIED"
+  `;
+  return new Promise((resolve) => {
+    execFile('/bin/sh', ['-c', shScript], { timeout: 60000 }, (err, stdout) => finishUpdate(resolve, err, stdout));
   });
 }
 
@@ -929,10 +996,19 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && route === '/open-folder') {
     const body = await readJsonBody(req);
     const task = body.taskId ? tasks.get(body.taskId) : null;
-    if (task && task.filePath && fs.existsSync(task.filePath)) {
-      spawn('explorer.exe', [`/select,"${task.filePath}"`], { windowsVerbatimArguments: true, windowsHide: false });
+    const hasFile = Boolean(task && task.filePath && fs.existsSync(task.filePath));
+    const targetDir = hasFile ? path.dirname(task.filePath) : getDownloadDirectory();
+
+    if (IS_WIN) {
+      if (hasFile) {
+        spawn('explorer.exe', [`/select,"${task.filePath}"`], { windowsVerbatimArguments: true, windowsHide: false });
+      } else {
+        spawn('explorer.exe', [targetDir], { windowsHide: false });
+      }
+    } else if (IS_MAC) {
+      spawn('open', hasFile ? ['-R', task.filePath] : [targetDir], { detached: true, stdio: 'ignore' }).unref();
     } else {
-      spawn('explorer.exe', [getDownloadDirectory()], { windowsHide: false });
+      spawn('xdg-open', [targetDir], { detached: true, stdio: 'ignore' }).unref();
     }
     sendJson(res, 200, { ok: true });
     return;
